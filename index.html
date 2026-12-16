@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="uz" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>habitcore — Premium Bento Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="quotes.js"></script>
+    <script src="habits-config.js"></script>
+    <script src="criteria.js"></script>
+    <script src="xp.js"></script>
+    <script src="scoring.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon"><i class="fa-solid fa-bolt-lightning"></i></div>
+                <div class="logo-text">
+                    <h2>habitcore</h2>
+                    <span>Discipline OS v3.5</span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-tab="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i> Boshqaruv Paneli (1)
+                </a>
+                <a href="#habits" class="nav-item" data-tab="habits">
+                    <i class="fa-solid fa-list-check"></i> Odatlar & Anti-Odat (2)
+                </a>
+                <a href="#challenges" class="nav-item" data-tab="challenges">
+                    <i class="fa-solid fa-flag-checkered"></i> Challenges (3)
+                </a>
+                <a href="#pomodoro" class="nav-item" data-tab="pomodoro">
+                    <i class="fa-solid fa-clock"></i> Fokus Taymer (4)
+                </a>
+                <a href="#analytics" class="nav-item" data-tab="analytics">
+                    <i class="fa-solid fa-chart-line"></i> Tahlil & Streak Jadvali (5)
+                </a>
+                <a href="#rules" class="nav-item" data-tab="rules">
+                    <i class="fa-solid fa-book-bookmark"></i> Qoidalar & Mezonlar (6)
+                </a>
+                <a href="#settings" class="nav-item" data-tab="settings">
+                    <i class="fa-solid fa-sliders"></i> Sozlamalar & Konfiguratsiya (7)
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="streak-freeze-widget">
+                    <div class="freeze-info">
+                        <i class="fa-solid fa-snowflake"></i>
+                        <span>Streak Freeze</span>
+                    </div>
+                    <span class="freeze-count" id="freezeCount">2 ta</span>
+                </div>
+                <!-- Vacation / Rest Mode Toggle Widget -->
+                <div class="vacation-mode-widget" style="padding: 0.5rem 0.75rem; background: rgba(139, 92, 246, 0.1); border: 1px solid rgba(139, 92, 246, 0.2); border-radius: 10px; display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem;">
+                    <span style="color: var(--purple); display:flex; align-items:center; gap:0.4rem;"><i class="fa-solid fa-umbrella-beach"></i> Ta'til (Rest)</span>
+                    <label class="switch" style="position: relative; display: inline-block; width: 34px; height: 18px;">
+                      <input type="checkbox" id="vacationModeToggle" style="opacity: 0; width: 0; height: 0;">
+                      <span class="slider" style="position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #374151; transition: .3s; border-radius: 18px;"></span>
+                    </label>
+                </div>
+                <div class="user-profile">
+                    <div class="avatar">ah</div>
+                    <div class="user-meta">
+                        <h4>abdulhay</h4>
+                        <p class="status-online"><span class="dot"></span> <span id="userLevelBadge">Level 5 • 1,420 XP</span></p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-search">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="globalSearch" placeholder="Odat, vazifa yoki fanni qidirish (N)...">
+                </div>
+                <div class="header-actions">
+                    <button class="action-btn" id="themeToggle" title="Temani o'zgartirish"><i class="fa-solid fa-moon"></i></button>
+                    <button class="action-btn" id="quickAddBtn" title="Tezkor qo'shish (N)"><i class="fa-solid fa-plus"></i> Yangi</button>
+                    <button class="action-btn" id="planBBtn" title="Reja B: Bugungi odatlarni minimumga tushirish" style="background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.3); color: var(--emerald);"><i class="fa-solid fa-shield-halved"></i> Reja B</button>
+                    <div class="header-streak">
+                        <i class="fa-solid fa-fire flame-icon"></i>
+                        <span id="headerStreak">14</span> kun streak
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dynamic Views Container -->
+            <div class="views-container">
+
+                <!-- VIEW: DASHBOARD (Bento Grid) -->
+                <section id="dashboardView" class="view-section active">
+                    <div class="welcome-banner">
+                        <div class="welcome-text">
+                            <h1>Assalomu alaykum, abdulhay! 👋</h1>
+                            <p id="currentDateString">Bugun — Intizom va muvaffaqiyat kuni.</p>
+                        </div>
+                        <div class="quick-stats-pill">
+                            <div class="pill-item">
+                                <span class="pill-label">Bugungi XP</span>
+                                <span class="pill-val" id="dashTodayXP">145 / 185</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bento Grid -->
+                    <div class="bento-grid">
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-list-check" style="color:var(--blue);"></i> Barcha Odatlar Baholash Mezonlari Bazasi</h3>
+                                <span class="badge blue">To'liq Ro'yxat</span>
+                            </div>
+                            <div id="allHabitsCriteriaContainer" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                                <!-- Injected dynamically by app.js -->
+                            </div>
+                        </div>
+                        <!-- Bento 1: Daily Progress Ring & Quote & Daily Score Breakdown -->
+                        <div class="bento-card col-span-4 row-span-1 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-bullseye"></i> Bugungi Ball & Progress</h3>
+                                <span class="badge emerald" id="todayStatusBadge">Jarayonda</span>
+                            </div>
+                            <div class="progress-card-body">
+                                <div class="circular-progress" id="circularProgress" style="background: conic-gradient(var(--emerald) 316deg, #1f2937 316deg);">
+                                    <div class="inner-circle">
+                                        <span id="circularPercent">88</span>
+                                        <small>Bajarilish</small>
+                                    </div>
+                                </div>
+                                <div class="progress-details" style="width:100%;">
+                                    <div class="quote-box-wrapper" id="quoteBoxWrapper">
+                                        <p class="quote-text" id="dailyQuote">"Muvaffaqiyat — har kuni takrorlanadigan kichik intizomlar yig'indisi."</p>
+                                        <p class="quote-sub-en" id="quoteEnText" style="font-size:0.75rem; color:var(--text-muted); font-style:italic; margin-top:0.2rem;">"The way to get started is to quit talking and begin doing."</p>
+                                        <p class="quote-author" id="quoteAuthorText" style="font-size:0.78rem; font-weight:700; color:var(--emerald); margin-top:0.2rem;">— Walt Disney</p>
+                                    </div>
+                                    <div class="quote-action-row" style="display:flex; gap:0.5rem; justify-content:center; margin-top:0.5rem;">
+                                        <button class="btn-secondary-sm" id="nextQuoteBtn" title="Keyingi iqtibos"><i class="fa-solid fa-rotate"></i> Keyingi</button>
+                                        <button class="btn-primary-sm" id="openAddQuoteModalBtn" title="Yangi iqtibos qo'shish"><i class="fa-solid fa-plus"></i> Qo'shish</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bento 2: Quick Habit Check-In & Focus Habit Star -->
+                        <div class="bento-card col-span-8 row-span-2 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-list-check"></i> Bugungi Odatlar Ro'yxati (⭐ Fokus Odat 2x XP)</h3>
+                                <button class="link-btn" onclick="switchTab('habits')">Hammasi <i class="fa-solid fa-arrow-right"></i></button>
+                            </div>
+                            <div class="habits-mini-list" id="dashHabitsList">
+                                <!-- Injected via JS -->
+                            </div>
+                        </div>
+
+
+
+                        <!-- Bento 3: Top 3 Goals -->
+                        <div class="bento-card col-span-4 row-span-1 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-star"></i> Top 3 Maqsad</h3>
+                                <button class="link-btn" id="editTop3Btn" style="font-size:0.75rem;"><i class="fa-solid fa-pen"></i> Tahrir</button>
+                            </div>
+                            <div class="top3-list" id="top3GoalsList" style="display:flex; flex-direction:column; gap:0.5rem;">
+                                <!-- Injected via JS -->
+                            </div>
+                        </div>
+
+                        <!-- Bento 4: Weekly Summary & Auto Habit Challenge -->
+                        <div class="bento-card col-span-6 row-span-1 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-trophy" style="color:var(--blue);"></i> Haftalik Natija va Challenge</h3>
+                                <button class="btn-secondary-sm" id="copyWeeklySummaryBtn"><i class="fa-solid fa-copy"></i> Nusxalash</button>
+                            </div>
+                            <div class="weekly-summary-content" id="weeklySummaryContent" style="font-size:0.85rem; color:var(--text-muted); display:flex; flex-direction:column; gap:0.5rem;">
+                                <!-- Injected dynamically by app.js -->
+                            </div>
+                        </div>
+
+                        <!-- Bento 5: Quick Pomodoro widget -->
+                        <div class="bento-card col-span-6 row-span-1 glass-card pomodoro-mini-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-clock"></i> Fokus Taymer (Space)</h3>
+                                <span class="badge blue" id="miniPomoStatus">Tayyor</span>
+                            </div>
+                            <div class="pomo-display-box">
+                                <div class="pomo-time" id="miniTimerDisplay">25:00</div>
+                                <div class="pomo-controls">
+                                    <button class="btn-primary-sm" id="miniStartBtn"><i class="fa-solid fa-play"></i> Boshlash</button>
+                                    <button class="btn-secondary-sm" id="miniResetBtn"><i class="fa-solid fa-rotate-right"></i></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bento 6: Weekly Mini Chart -->
+                        <div class="bento-card col-span-6 row-span-1 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-chart-simple"></i> Oxirgi 7 kunlik Faollik</h3>
+                            </div>
+                            <div class="chart-container-mini">
+                                <canvas id="weeklyMiniChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Bento 7: Category Breakdown -->
+                        <div class="bento-card col-span-6 row-span-1 glass-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-pie-chart"></i> Kategoriyalar Taqsimoti</h3>
+                            </div>
+                            <div class="chart-container-mini">
+                                <canvas id="categoryDonutChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: HABITS & TASKS -->
+                <section id="habitsView" class="view-section">
+                    <div class="section-toolbar">
+                        <div class="toolbar-left">
+                            <h2><i class="fa-solid fa-list-check"></i> Odatlar va Anti-Odatlar Boshqaruvi</h2>
+                            <p>20 ta asosiy odat, vaqt / counter / Y/N turlari va zararli anti-odatlar.</p>
+                        </div>
+                        <div class="toolbar-right">
+                            <div class="filter-group">
+                                <select id="filterCategory" class="custom-select">
+                                    <option value="all">Barcha Kategoriyalar</option>
+                                    <option value="Sport">Sport</option>
+                                    <option value="O'rganish">O'rganish</option>
+                                    <option value="Tillar">Tillar</option>
+                                    <option value="Sog'liq">Sog'liq</option>
+                                    <option value="Intizom">Intizom</option>
+                                    <option value="Ruhiyat">Ruhiyat (Mindfulness)</option>
+                                    <option value="Moliya & Ish">Moliya & Ish</option>
+                                    <option value="Anti-Habit">Zararli odatdan tiyilish (Anti-Habit)</option>
+                                    <option value="Oila & Muloqot">Oila & Muloqot</option>
+                                    <option value="Ko'nikma & Ijod">Ko'nikma & Ijod</option>
+                                </select>
+                                <select id="filterTimeOfDay" class="custom-select">
+                                    <option value="all">Kun vaqti (Barchasi)</option>
+                                    <option value="Tonggi">Tonggi</option>
+                                    <option value="Kunduzgi">Kunduzgi</option>
+                                    <option value="Kechki">Kechki</option>
+                                    <option value="Istalgan vaqt">Istalgan vaqt</option>
+                                </select>
+                            </div>
+                            <button class="btn-primary" id="openAddModalBtn"><i class="fa-solid fa-plus"></i> Yangi Odat (N)</button>
+                        </div>
+                    </div>
+
+                    <!-- Anti-Habits Block -->
+                    <div class="bento-card glass-card col-span-12" style="margin-bottom: 1.5rem;">
+                        <div class="card-header">
+                            <h3><i class="fa-solid fa-ban text-rose" style="color:var(--rose);"></i> Anti-Odatlar (Qilingan bo'lsa XP ayriladi)</h3>
+                            <button class="btn-secondary-sm" id="openAddAntiModalBtn"><i class="fa-solid fa-plus"></i> Yangi Anti-Odat</button>
+                        </div>
+                        <div class="anti-habits-container" id="antiHabitsContainer" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem;">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+
+                    <div class="habits-kanban-container" id="habitsFullContainer">
+                        <!-- Populated by JS -->
+                    </div>
+                </section>
+
+                <!-- VIEW: POMODORO TIMER -->
+                <section id="pomodoroView" class="view-section">
+                    <div class="pomodoro-studio">
+                        <div class="pomo-card glass-card">
+                            <div class="pomo-tabs">
+                                <button class="pomo-tab active" data-mode="work">Fokus (25m)</button>
+                                <button class="pomo-tab" data-mode="shortBreak">Qisqa Tanaffus (5m)</button>
+                                <button class="pomo-tab" data-mode="longBreak">Uzoq Tanaffus (15m)</button>
+                            </div>
+                            <div class="pomo-timer-circle">
+                                <div class="timer-digits" id="mainTimerDisplay">25:00</div>
+                                <div class="timer-label-state" id="timerStateLabel">Ish vaqti — Diqqatni jamlang (Space)</div>
+                            </div>
+                            <div class="pomo-actions-main">
+                                <button class="btn-lg btn-emerald" id="mainStartBtn"><i class="fa-solid fa-play"></i> Boshlash</button>
+                                <button class="btn-lg btn-outline" id="mainPauseBtn" style="display:none;"><i class="fa-solid fa-pause"></i> To'xtatish</button>
+                                <button class="btn-lg btn-secondary" id="mainResetBtn"><i class="fa-solid fa-rotate-right"></i> Qayta o'rnatish</button>
+                            </div>
+                            <div class="pomo-stats-row">
+                                <div><i class="fa-solid fa-fire"></i> Bugungi Pomodorolar: <strong id="completedPomos">5</strong> ta</div>
+                                <div><i class="fa-solid fa-clock"></i> Jami Fokus: <strong id="totalFocusMinutes">125</strong> daqiqa</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: CHALLENGES (Kunlik, Haftalik, Oylik & Bonus XP Formula) -->
+                <section id="challengesView" class="view-section">
+                    <div class="section-toolbar">
+                        <div>
+                            <h2><i class="fa-solid fa-flag-checkered"></i> Challenges Markazi & XP Baholash Tizimi</h2>
+                            <p>Kunlik (random), Haftalik (random) va Oylik (tanlanadigan) challengelar. Baholash: 80% qism + 20% to'liq yakun bonusi.</p>
+                        </div>
+                    </div>
+
+                    <div class="challenges-grid" style="display:grid; grid-template-columns: repeat(12, 1fr); gap: 1.5rem;">
+                        
+                        <!-- 1. Kunlik Challenge -->
+                        <div class="bento-card glass-card col-span-12 md:col-span-4" style="grid-column: span 4 / span 4;">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-bolt" style="color:var(--amber);"></i> Kunlik Challenge</h3>
+                                <span class="badge amber">Avtomatik / Random</span>
+                            </div>
+                            <div class="challenge-card-body" style="display:flex; flex-direction:column; gap:0.85rem; font-size:0.85rem;">
+                                <div style="background:var(--bg-main); border:1px solid var(--border-color); padding:1rem; border-radius:10px;">
+                                    <h4 id="dailyChallengeTitle" style="color:var(--text-main); font-weight:700; margin-bottom:0.4rem;">Erta turish & 15 min zaryad</h4>
+                                    <p id="dailyChallengeDesc" style="color:var(--text-muted); font-size:0.8rem;">Kun davomida o'zgarmaydi. To'liq bajarilganda to'g'ridan-to'g'ri XP beriladi.</p>
+                                </div>
+                                <div style="display:flex; justify-content:space-between; align-items:center;">
+                                    <span>Mukofot: <strong class="text-amber">+5 XP (ayrimlari +10 XP)</strong></span>
+                                    <button class="btn-primary-sm" id="completeDailyChallengeBtn"><i class="fa-solid fa-check"></i> Bajarildi deb belgilash</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 2. Haftalik Challenge (80% + 20% Formula) -->
+                        <div class="bento-card glass-card col-span-12 md:col-span-4" style="grid-column: span 4 / span 4;">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-calendar-week" style="color:var(--blue);"></i> Haftalik Challenge</h3>
+                                <span class="badge blue">80% Qism + 20% Bonus</span>
+                            </div>
+                            <div class="challenge-card-body" style="display:flex; flex-direction:column; gap:0.85rem; font-size:0.85rem;">
+                                <div style="background:var(--bg-main); border:1px solid var(--border-color); padding:1rem; border-radius:10px;">
+                                    <h4 id="weeklyChallengeTitle" style="color:var(--text-main); font-weight:700; margin-bottom:0.4rem;">Pentester kitobi yoki Computer Science ni takrorlash</h4>
+                                    <p id="weeklyChallengeDesc" style="color:var(--text-muted); font-size:0.8rem; margin-bottom:0.75rem;">Jami qiymat: 40–70 XP. 80% bajarilishga + 20% faqat 100% yakunlanganda.</p>
+                                    
+                                    <!-- Progress & Formula breakdown -->
+                                    <div style="display:flex; flex-direction:column; gap:0.4rem; font-size:0.78rem;">
+                                        <div style="display:flex; justify-content:space-between;">
+                                            <span>Bajarilish jarayoni:</span>
+                                            <strong id="weeklyChallengePercentText">70% (3.5 / 5 kun)</strong>
+                                        </div>
+                                        <div class="progress-bar-bg" style="width:100%; background:#1f2937; height:8px; border-radius:4px; overflow:hidden;">
+                                            <div id="weeklyChallengeProgressBar" style="width:70%; background:var(--blue); height:100%;"></div>
+                                        </div>
+                                        <div style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.2rem; border-top:1px solid var(--border-color); padding-top:0.4rem;">
+                                            <span>80% Bazaviy qism (70% bajarilganiga): <strong id="weeklyBaseXPResult" style="color:var(--emerald);">56 XP</strong> (80 * 0.70)</span>
+                                            <span>20% To'liq yakun bonusi: <strong id="weeklyBonusXPResult" style="color:var(--amber);">0 XP</strong> (Faqat 100% da beriladi)</span>
+                                            <span>Joriy hisoblangan XP: <strong id="weeklyTotalXPResult" style="color:var(--text-main); font-size:0.9rem;">56 / 100 XP</strong></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="display:flex; gap:0.5rem; align-items:center;">
+                                    <input type="range" id="weeklyProgressSlider" min="0" max="100" value="70" style="flex:1; accent-color:var(--blue);">
+                                    <button class="btn-secondary-sm" id="saveWeeklyProgressBtn">Yangilash</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 3. Oylik Challenge (User Selectable & 80% + 20% Formula) -->
+                        <div class="bento-card glass-card col-span-12 md:col-span-4" style="grid-column: span 4 / span 4;">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-trophy" style="color:var(--emerald);"></i> Oylik Challenge</h3>
+                                <span class="badge emerald">Foydalanuvchi tanlovi</span>
+                            </div>
+                            <div class="challenge-card-body" style="display:flex; flex-direction:column; gap:0.85rem; font-size:0.85rem;">
+                                <div style="background:var(--bg-main); border:1px solid var(--border-color); padding:1rem; border-radius:10px;">
+                                    <div style="margin-bottom:0.5rem;">
+                                        <label style="font-size:0.75rem; color:var(--text-muted); display:block; margin-bottom:0.2rem;">Oylik challengeni tanlang yoki yozing:</label>
+                                        <select id="monthlyChallengeSelect" class="custom-select" style="width:100%; margin-bottom:0.5rem; font-size:0.8rem;">
+                                            <option value="300 bet kitob o'qish (250 XP)">1. 300 bet kitob o'qish (250 XP)</option>
+                                            <option value="20 ta sport mashg'uloti (250 XP)" selected>2. 20 ta sport mashg'uloti (250 XP)</option>
+                                            <option value="HackTheBox da 1 ta kursni tugatish (250 XP)">3. HackTheBox da 1 ta kursni tugatish (250 XP)</option>
+                                            <option value="Penetration testing kitobini qaytarib o'qib chiqish (250 XP)">4. Penetration testing kitobini qaytarib o'qib chiqish (250 XP)</option>
+                                            <option value="Kali Linux ning 60 ta komandasini qayta ko'rib chiqish (250 XP)">5. Kali Linux ning 60 ta komandasini qayta ko'rib chiqish (250 XP)</option>
+                                            <option value="10 ta ingliz speaking savoliga javob berish (250 XP)">6. 10 ta ingliz speaking savoliga javob berish (250 XP)</option>
+                                        </select>
+                                    </div>
+                                    
+                                    <!-- Progress & Formula breakdown -->
+                                    <div style="display:flex; flex-direction:column; gap:0.4rem; font-size:0.78rem;">
+                                        <div style="display:flex; justify-content:space-between;">
+                                            <span>Bajarilish jarayoni:</span>
+                                            <strong id="monthlyChallengePercentText">85%</strong>
+                                        </div>
+                                        <div class="progress-bar-bg" style="width:100%; background:#1f2937; height:8px; border-radius:4px; overflow:hidden;">
+                                            <div id="monthlyChallengeProgressBar" style="width:85%; background:var(--emerald); height:100%;"></div>
+                                        </div>
+                                        <div style="margin-top:0.5rem; display:flex; flex-direction:column; gap:0.2rem; border-top:1px solid var(--border-color); padding-top:0.4rem;">
+                                            <span>80% Bazaviy qism (85% bajarilganiga): <strong id="monthlyBaseXPResult" style="color:var(--emerald);">170 XP</strong> (250 * 0.8 * 0.85)</span>
+                                            <span>20% To'liq yakun bonusi: <strong id="monthlyBonusXPResult" style="color:var(--amber);">0 XP</strong> (Faqat 100% da beriladi)</span>
+                                            <span>Joriy hisoblangan XP: <strong id="monthlyTotalXPResult" style="color:var(--text-main); font-size:0.9rem;">170 / 250 XP</strong></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="display:flex; gap:0.5rem; align-items:center;">
+                                    <input type="range" id="monthlyProgressSlider" min="0" max="100" value="85" style="flex:1; accent-color:var(--emerald);">
+                                    <button class="btn-secondary-sm" id="saveMonthlyProgressBtn">Yangilash</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <!-- VIEW: ANALYTICS & HEATMAP -->
+                <section id="analyticsView" class="view-section">
+                    <div class="section-toolbar">
+                        <div>
+                            <h2><i class="fa-solid fa-chart-line"></i> Tahlil, XP Grafigi va Streak Jadvali</h2>
+                            <p>Kunlik/haftalik XP dinamikasi, o'sish foizlari va 30 kunlik odatlar xaritasi.</p>
+                        </div>
+                    </div>
+
+                    <div class="analytics-grid">
+                        <!-- XP Analytics Chart -->
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-chart-line"></i> Kunlik XP Dinamikasi (7 / 30 / 90 kun / Yil)</h3>
+                                <div style="display:flex; gap:0.5rem; align-items:center;">
+                                    <select id="xpTimeframeSelect" class="custom-select" style="padding:0.3rem 0.6rem; font-size:0.78rem;">
+                                        <option value="7">7 kun</option>
+                                        <option value="30" selected>30 kun</option>
+                                        <option value="90">90 kun</option>
+                                        <option value="365">Yil</option>
+                                    </select>
+                                    <span class="badge blue" id="xpGrowthBadge">▲ +12.4% o'sish</span>
+                                </div>
+                            </div>
+                            <div class="chart-container-large" style="height: 240px;">
+                                <canvas id="xpAnalyticsChart"></canvas>
+                            </div>
+                            <div class="xp-summary-stats" style="display:flex; justify-content:space-around; margin-top:1rem; border-top:1px solid var(--border-color); padding-top:0.75rem; font-size:0.85rem; color:var(--text-muted);">
+                                <div>Maksimum XP: <strong id="maxXPStat" style="text-color:var(--text-main);">185 XP</strong></div>
+                                <div>Minimal XP (>0): <strong id="minXPStat">42 XP</strong></div>
+                                <div>O'rtacha XP: <strong id="avgXPStat">154 XP</strong></div>
+                                <div>Anti-Odat yo'qotish: <strong id="antiLossStat" style="color:var(--rose);">-18 XP</strong></div>
+                            </div>
+                        </div>
+
+                        <!-- Streak Matrix Table (Habits x Last 30 Days) -->
+                        <div class="bento-card glass-card col-span-12" id="daysTableCard">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-table"></i> Kunlar jadvali</h3>
+                                <span class="badge blue" id="daysTableSummary"></span>
+                            </div>
+                            <div id="daysTableWrap" style="overflow-x:auto;"></div>
+                        </div>
+
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-table-cells"></i> Streak Jadvali (Odatlar × Oxirgi 30 Kun Matritsasi)</h3>
+                                <span class="badge blue" id="matrixMinXPStreak">Minimum 120 XP seriyasi: 14 kun</span>
+                            </div>
+                            <div class="streak-matrix-wrapper" style="overflow-x: auto;">
+                                <table id="streakMatrixTable" style="width:100%; border-collapse:collapse; font-size:0.78rem; text-align:center;">
+                                    <!-- Injected via JS -->
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Heatmap Card -->
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-calendar-days"></i> 90 Kunlik Intizom Xaritasi (Backfill 50% XP bilan)</h3>
+                                <span class="badge emerald" id="heatmapStreakInfo">Faol streak: 14 kun</span>
+                            </div>
+                            <div class="heatmap-wrapper">
+                                <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:0.5rem;"><i class="fa-solid fa-circle-info"></i> Rang o'sha kuni bajarilgan odatlar ulushiga qarab belgilanadi (18 odatdan: 4 ta och, 7 ta sal, 10 ta yashil, 14+ ta juda yashil). Katak ustiga olib borsangiz tafsilot chiqadi.</p>
+                                <div class="heatmap-grid" id="heatmapGrid">
+                                    <!-- Injected via JS -->
+                                </div>
+                                <div class="heatmap-legend">
+                                    <span>Kam</span>
+                                    <div class="legend-boxes">
+                                        <div class="l-box level-0"></div>
+                                        <div class="l-box level-1"></div>
+                                        <div class="l-box level-2"></div>
+                                        <div class="l-box level-3"></div>
+                                        <div class="l-box level-4"></div>
+                                    </div>
+                                    <span>Ko'p</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: RULES & CRITERIA (Qoidalar & Mezonlar) -->
+                <section id="rulesView" class="view-section">
+                    <div class="section-toolbar">
+                        <div>
+                            <h2><i class="fa-solid fa-book-bookmark" style="color:var(--blue);"></i> Qoidalar & Mezonlar</h2>
+                            <p>habitcore tizimining baholash mezonlari, XP formulalari, Jackpot, Kombo va Challenge qoidalari.</p>
+                        </div>
+                        <div class="header-search" style="min-width: 260px;">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="ruleSearchInput" placeholder="Odat nomini yozing (masalan: Sport, Kitob)...">
+                        </div>
+                    </div>
+
+                    <div id="ruleSearchResultBox" style="margin-bottom: 1.5rem; display: none;">
+                        <!-- Dynamically populated search result for habit criteria -->
+                    </div>
+
+                    <div class="bento-grid">
+                        <!-- EXCEL ODATLARI BAHOLASH MEZONLARI BLOCK -->
+                        <div class="bento-card glass-card col-span-12" id="excelCriteriaSection" style="margin-bottom: 1.5rem; border: 1px solid rgba(59, 130, 246, 0.3);">
+                            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+                                <div>
+                                    <h3><i class="fa-solid fa-file-excel" style="color:var(--emerald);"></i> Excel Odatlari Baholash Mezonlari</h3>
+                                    <p style="font-size:0.85rem; color:var(--text-muted); margin-top:0.25rem;">18 ta Excel bazasidagi odatlar, XP hisoblagichi, qidiruv, filtr, saralash, va to'liq tahrirlash.</p>
+                                </div>
+                                <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+                                    <span class="badge emerald" id="excelTotalXpBadge" style="font-size:0.9rem; padding:0.4rem 0.8rem;">Jami baza XP: 0 XP</span>
+                                    <button class="btn-primary-sm" id="addNewCriterionBtn"><i class="fa-solid fa-plus"></i> Yangi Mezon</button>
+                                    <button class="btn-secondary-sm" id="toggleViewModeBtn"><i class="fa-solid fa-table"></i> Jadval / Karta</button>
+                                    <button class="btn-secondary-sm" id="exportCriteriaJsonBtn"><i class="fa-solid fa-download"></i> Export</button>
+                                    <label class="btn-secondary-sm file-upload-label" style="cursor:pointer; display:inline-flex; align-items:center; gap:0.4rem;">
+                                        <i class="fa-solid fa-upload"></i> Import
+                                        <input type="file" id="importCriteriaJsonFile" accept=".json" style="display:none;">
+                                    </label>
+                                    <button class="btn-secondary-sm" id="resetAllCriteriaBtn" style="color:var(--rose); border-color:rgba(244,63,94,0.3);"><i class="fa-solid fa-rotate-right"></i> Standartga qaytarish</button>
+                                </div>
+                            </div>
+
+                            <!-- SEARCH, FILTER & SORT TOOLBAR -->
+                            <div style="display:grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap:0.75rem; margin-top:1.25rem; flex-wrap:wrap;" class="criteria-filter-bar">
+                                <div class="header-search" style="width:100%;">
+                                    <i class="fa-solid fa-magnifying-glass"></i>
+                                    <input type="text" id="excelSearchInput" placeholder="Nomi, kategoriya yoki tur bo'yicha qidirish..." style="width:100%; padding:0.5rem 0.75rem 0.5rem 2.2rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:8px; color:var(--text-main); font-size:0.85rem;">
+                                </div>
+                                <div>
+                                    <select id="excelCategoryFilter" class="custom-select" style="width:100%; padding:0.5rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:8px; color:var(--text-main); font-size:0.85rem;">
+                                        <option value="all">Barcha kategoriyalar</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <select id="excelDifficultyFilter" class="custom-select" style="width:100%; padding:0.5rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:8px; color:var(--text-main); font-size:0.85rem;">
+                                        <option value="all">Barcha qiyinliklar</option>
+                                        <option value="Oson">Oson</option>
+                                        <option value="O'rta">O'rta</option>
+                                        <option value="Qiyin">Qiyin</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <select id="excelSortSelect" class="custom-select" style="width:100%; padding:0.5rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:8px; color:var(--text-main); font-size:0.85rem;">
+                                        <option value="default">Tartib: Odatiy</option>
+                                        <option value="xp-desc">XP: Ko'pdan kamga</option>
+                                        <option value="xp-asc">XP: Kamdan ko'pga</option>
+                                        <option value="name-asc">Nomi: A - Z</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div id="excelNoCriteriaFound" style="display:none; text-align:center; padding: 2rem; color:var(--text-muted);">
+                                <i class="fa-solid fa-triangle-exclamation" style="font-size: 2rem; margin-bottom: 0.5rem; color: var(--amber);"></i>
+                                <p>Mos odat topilmadi</p>
+                            </div>
+
+                            <div style="margin-top:1.25rem;">
+                                <div id="excelCriteriaCardsGrid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:1.0rem; max-height:600px; overflow-y:auto; padding-right:0.5rem;">
+                                    <!-- Populated via JS -->
+                                </div>
+                                <div id="excelCriteriaTableContainer" style="display:none; overflow-x:auto; max-height:600px;">
+                                    <!-- Table view populated via JS -->
+                                </div>
+                            </div>
+
+                            <!-- BONUS TIZIMI BLOKI -->
+                            <div style="margin-top: 2rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:0.5rem;">
+                                    <div>
+                                        <h4 style="font-size:1.05rem; font-weight:600; color:var(--text-main);"><i class="fa-solid fa-award" style="color:var(--amber);"></i> Bonus Tizimi (Bonus System Tiers)</h4>
+                                        <p style="font-size:0.8rem; color:var(--text-muted);">80%+ bajarilgan odatlar soni bo'yicha beriladigan bonus darajalari va XP mukofotlari.</p>
+                                    </div>
+                                    <button class="btn-primary-sm" id="saveExcelBonusBtn"><i class="fa-solid fa-floppy-disk"></i> Bonuslarni Saqlash</button>
+                                </div>
+                                <div id="excelBonusTiersEditor" style="display:flex; flex-direction:column; gap:0.75rem;">
+                                    <!-- Populated via JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-balance-scale" style="color:var(--blue);"></i> 1. Odatlarni Baholash Mezonlari</h3>
+                                <span class="badge blue">Baholash</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:1rem; font-size:0.9rem; color:var(--text-muted);">
+                                <p><strong>Oddiy (Check) odatlar:</strong> Tugma bosilganda darhol bajarilgan deb belgilanadi, streak +1 oshadi.</p>
+                                <p><strong>Vaqtli odatlar (Time):</strong> Belgilangan soatdan oldin yoki o'z vaqtida bajarilsa to'liq XP beriladi.</p>
+                                <p><strong>Miqdoriy / Sonli odatlar (Counter):</strong> Suv, kitob kabi metrikalar (masalan, 8 stakan, 30 bet) maqsadga yetganda to'liq yakunlanadi.</p>
+                                <p><strong>Anti-odatlarning minus XP tartibi:</strong> Yomon odat bajarib yuborilsa yoki qayd etilsa, belgilangan jarima XP miqdori balansingizdan minus qilinadi va streak xavf ostiga qoladi.</p>
+                            </div>
+                        </div>
+
+                        <div class="bento-card glass-card col-span-12 md:col-span-6">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-bolt" style="color:var(--amber);"></i> 2. Jackpot, Kombo va Challenge</h3>
+                                <span class="badge amber">Bonuslar</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:0.8rem; font-size:0.85rem; color:var(--text-muted);">
+                                <p><strong>Jackpot:</strong> Kunlik barcha asosiy odatlar va fokus taymer 100% bajarilganda tasodifiy Jackpot XP mukofoti ochiladi.</p>
+                                <p><strong>Kombo (Combo):</strong> Ketma-ket bir nechta odat bajarilganda kombo multiplikatori ishga tushib, XP ballarini 1.5x - 2x gacha oshiradi.</p>
+                                <p><strong>Challenge'lar:</strong> Kunlik (random), Haftalik va Oylik challengelar orqali qo'shimcha tajriba ballari va daraja ko'tarish imkoniyati taqdim etiladi.</p>
+                            </div>
+                        </div>
+
+                        <div class="bento-card glass-card col-span-12 md:col-span-6">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-calculator" style="color:var(--blue);"></i> 3. 80% + 20% Hisob-Kitob Qoidasi</h3>
+                                <span class="badge blue">Formula</span>
+                            </div>
+                            <div style="display:flex; flex-direction:column; gap:0.8rem; font-size:0.85rem; color:var(--text-muted);">
+                                <p>Haftalik va oylik challengelarda adolatli va mukammal motivatsiya uchun <strong>80% + 20% qoidasi</strong> ishlaydi:</p>
+                                <p>• <strong>80% qism:</strong> Bajarilgan foizga mos ravishda bazaviy XP proporsional ravishda hisoblanadi (masalan, 70% bajarilsa, bazaning 70% qismi beriladi).</p>
+                                <p>• <strong>20% bonus:</strong> Challenge 100% to'liq yakunlangandagina qo'shimcha 20% mukofot bonusi qo'shiladi.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- VIEW: SETTINGS & BACKUP -->
+
+
+                <section id="settingsView" class="view-section">
+                    <div class="section-toolbar">
+                        <div>
+                            <h2><i class="fa-solid fa-sliders"></i> Sozlamalar va Odatlar Konfiguratsiyasi</h2>
+                            <p>20 ta odat bazasi, anti-odatlar, XP qoidalari va backup boshqaruvi.</p>
+                        </div>
+                    </div>
+
+                    <div class="settings-grid">
+                        <!-- Habits Configuration Bento -->
+                        <div class="bento-card glass-card col-span-12">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-list-check"></i> Odatlar va Anti-Odatlar Konfiguratsiyasi (habits-config.js)</h3>
+                                <div style="display:flex; gap:0.5rem; align-items:center;">
+                                    <span class="badge emerald" id="liveTotalXPBadge">Jami Baza XP: 185 XP</span>
+                                    <button class="btn-primary-sm" id="saveHabitsConfigBtn"><i class="fa-solid fa-check"></i> Saqlash</button>
+                                </div>
+                            </div>
+                            <div class="settings-body">
+                                <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:0.75rem;">Barcha 20 ta odatning bazaviy XP qiymatlari va turlarini tahrirlang:</p>
+                                <div id="configHabitsEditorList" style="display:flex; flex-direction:column; gap:0.5rem; max-height:350px; overflow-y:auto; padding-right:0.5rem;">
+                                    <!-- Injected via JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Data & Backup -->
+                        <div class="bento-card glass-card col-span-6">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-database"></i> Ma'lumotlar va 7-kunlik Backup Eslatmasi</h3>
+                            </div>
+                            <div class="settings-body">
+                                <p id="backupWarningText" style="color: var(--amber); font-weight:600; display:none;"><i class="fa-solid fa-triangle-exclamation"></i> Diqqat: 7 kundan ortiq vaqtdan beri JSON backup qilinmadi!</p>
+                                <p>Barcha odatlar, tarix va statistikalarni xavfsiz JSON formatida saqlang yoki qayta yuklang.</p>
+                                <div class="settings-btn-group">
+                                    <button class="btn-primary" id="exportJsonBtn"><i class="fa-solid fa-download"></i> JSON Export</button>
+                                    <label class="btn-secondary file-upload-label">
+                                        <i class="fa-solid fa-upload"></i> JSON Import
+                                        <input type="file" id="importJsonFile" accept=".json" style="display:none;">
+                                    </label>
+                                    <button class="btn-danger" id="freshStartBtn"><i class="fa-solid fa-seedling"></i> Fresh Start (Statistikani 0 ga tushirish)</button>
+                                    <button class="btn-secondary" id="resetDataBtn"><i class="fa-solid fa-trash"></i> To'liq Tozalash</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Daily Check-in -->
+                        <div class="bento-card glass-card col-span-6">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-face-smile"></i> Bugungi Kunlik Refleksiya (Daily Check-in)</h3>
+                                <span class="badge emerald">Refleksiya</span>
+                            </div>
+                            <div class="settings-body">
+                                <p>Bugungi kuningizni baholang (+1 XP) va xulosa yozib qoldiring (+50 XP):</p>
+                                <div class="reflection-box">
+                                    <div class="mood-selector" id="moodSelector">
+                                        <button type="button" class="mood-btn" data-mood="1">😢</button>
+                                        <button type="button" class="mood-btn" data-mood="2">😕</button>
+                                        <button type="button" class="mood-btn" data-mood="3">😐</button>
+                                        <button type="button" class="mood-btn" data-mood="4">😊</button>
+                                        <button type="button" class="mood-btn active" data-mood="5">🔥</button>
+                                    </div>
+                                    <input type="text" id="dailyReflectionInput" placeholder="Bugungi asosiy xulosa (masalan: Zo'r fokus bo'ldi)..." style="width:100%; padding:0.75rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:10px; color:var(--text-main); margin-top:0.75rem;">
+                                    <button class="btn-primary-sm" id="saveReflectionBtn" style="margin-top:0.75rem;"><i class="fa-solid fa-check"></i> Saqlash</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ADD / EDIT HABIT MODAL (With 3 Levels & Difficulty & Anti-Habit) -->
+    <div class="modal-backdrop" id="habitModal">
+        <div class="modal-card glass-card">
+            <div class="modal-header">
+                <h3 id="modalTitle">Yangi Odat Qo'shish</h3>
+                <button class="close-modal-btn" id="closeModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="habitForm">
+                <input type="hidden" id="editHabitId">
+                <div class="form-group">
+                    <label>Odat Nomi</label>
+                    <input type="text" id="habitNameInput" required placeholder="Masalan: 5 km yugurish, 30 bet kitob o'qish...">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Kategoriya (10 ta)</label>
+                        <select id="habitCategoryInput" class="custom-select">
+                            <option value="Sport">Sport</option>
+                            <option value="O'rganish">O'rganish</option>
+                            <option value="Tillar">Tillar</option>
+                            <option value="Sog'liq">Sog'liq</option>
+                            <option value="Intizom">Intizom</option>
+                            <option value="Ruhiyat">Ruhiyat (Mindfulness)</option>
+                            <option value="Moliya & Ish">Moliya & Ish</option>
+                            <option value="Anti-Habit">Zararli odatdan tiyilish (Anti-Habit)</option>
+                            <option value="Oila & Muloqot">Oila & Muloqot</option>
+                            <option value="Ko'nikma & Ijod">Ko'nikma & Ijod</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Kun vaqti (Time of Day)</label>
+                        <select id="habitTimeOfDayInput" class="custom-select">
+                            <option value="Tonggi">Tonggi</option>
+                            <option value="Kunduzgi">Kunduzgi</option>
+                            <option value="Kechki">Kechki</option>
+                            <option value="Istalgan vaqt">Istalgan vaqt</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Qiyinlik darajasi (Weight)</label>
+                        <select id="habitDifficultyInput" class="custom-select">
+                            <option value="easy">Oson (Weight: 1)</option>
+                            <option value="medium" selected>O'rta (Weight: 2)</option>
+                            <option value="hard">Qiyin (Weight: 3)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Odat turi</label>
+                        <select id="habitTypeInput" class="custom-select">
+                            <option value="check">Oddiy (Checkbox w/ 3 Levels)</option>
+                            <option value="counter">Miqdoriy (Counter w/ Min/Norm/Ideal)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-row" id="counterTargetRow" style="display:none;">
+                    <div class="form-group">
+                        <label>Minimum / Odatiy / Ideal qiymatlar</label>
+                        <input type="text" id="habitCounterLevelsInput" placeholder="2, 8, 15 (stakan yoki bet)">
+                    </div>
+                    <div class="form-group">
+                        <label>O'lchov birligi</label>
+                        <input type="text" id="habitUnitInput" placeholder="stakan / bet">
+                    </div>
+                </div>
+                <div class="form-row" id="checkXpRow">
+                    <div class="form-group">
+                        <label>XP qiymati</label>
+                        <input type="number" step="0.5" id="habitXpInput" value="10" placeholder="Masalan: 10">
+                    </div>
+                </div>
+                <div class="form-row" id="counterXpRow" style="display:none;">
+                    <div class="form-group">
+                        <label>Har 1 birlik uchun XP</label>
+                        <input type="number" step="0.1" id="habitXpPerUnitInput" placeholder="Masalan: 10 (1 soat = 10 XP)">
+                    </div>
+                    <div class="form-group">
+                        <label>To'liq bajarish bonusi (XP)</label>
+                        <input type="number" step="0.5" id="habitCompletionBonusInput" placeholder="Masalan: 10 (Maqsadga yetsa +10 XP)">
+                    </div>
+                </div>
+                <div class="form-group" style="font-size:0.75rem; color:var(--text-muted); margin-top:-0.5rem; margin-bottom:0.5rem;">
+                    💡 Masalan: maksimum 7 soat = 70 XP + 10 bonus = 80 XP.
+                </div>
+                <div class="form-group" id="checkLevelsRow">
+                    <label>3 Daraja matni (Minimum / Odatiy / Ideal)</label>
+                    <input type="text" id="habitCheckLevelsInput" placeholder="Masalan: 2 bet / 15 bet / 40 bet">
+                </div>
+                <!-- Subtasks Checklist Builder -->
+                <div class="form-group" style="margin-top:0.5rem;">
+                    <label>Qadamlar (Sub-tasks Checklist) — Vergul bilan</label>
+                    <input type="text" id="habitSubtasksInput" placeholder="Masalan: Kiyinish, Boshlash">
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelModalBtn">Bekor qilish</button>
+                    <button type="submit" class="btn-primary">Saqlash</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- FAILURE REASON MODAL (When habit skipped/unchecked) -->
+    <div class="modal-backdrop" id="failureReasonModal">
+        <div class="modal-card glass-card" style="max-width: 380px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-triangle-exclamation"></i> Nega bajarmadingiz?</h3>
+                <button class="close-modal-btn" id="closeFailureModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:0.75rem; margin-top:0.5rem;">
+                <p style="font-size:0.85rem; color:var(--text-muted);">Qisqa sababni tanlang (tahlil uchun yordam beradi):</p>
+                <button class="btn-secondary" onclick="submitFailureReason('Charchoq')">💤 Charchoq</button>
+                <button class="btn-secondary" onclick="submitFailureReason('Vaqt yetmadi')">⏰ Vaqt yetmadi</button>
+                <button class="btn-secondary" onclick="submitFailureReason('Kayfiyat past')">🌧️ Kayfiyat past</button>
+                <button class="btn-secondary" onclick="submitFailureReason('Unutdim')">📌 Unutdim</button>
+                <button class="btn-secondary" onclick="submitFailureReason('Boshqa')">🔍 Boshqa sabab</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HABIT DETAILS ANALYTICS MODAL -->
+    <div class="modal-backdrop" id="habitDetailsModal">
+        <div class="modal-card glass-card" style="max-width: 520px;">
+            <div class="modal-header">
+                <h3 id="detailsModalTitle"><i class="fa-solid fa-chart-line"></i> Odat Tahlili</h3>
+                <button class="close-modal-btn" id="closeDetailsModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="habit-details-body" id="habitDetailsBody">
+                <!-- Injected via JS -->
+            </div>
+            <div class="modal-actions" style="margin-top: 1.5rem;">
+                <button type="button" class="btn-primary" id="closeDetailsBtn">Yopish</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADD QUOTE MODAL -->
+    <div class="modal-backdrop" id="quoteModal">
+        <div class="modal-card glass-card">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-quote-left"></i> Yangi Iqtibos Qo'shish</h3>
+                <button class="close-modal-btn" id="closeQuoteModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="quoteForm">
+                <div class="form-group">
+                    <label>O'zbekcha matn</label>
+                    <textarea id="newQuoteUz" required placeholder="Masalan: Mehnat — baxt keltirar..." rows="2" style="width:100%; padding:0.75rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:10px; color:var(--text-main); outline:none; font-family:inherit;"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Inglizcha matn (Original / English)</label>
+                    <textarea id="newQuoteEn" required placeholder="For example: Hard work brings happiness..." rows="2" style="width:100%; padding:0.75rem; background:var(--bg-main); border:1px solid var(--border-color); border-radius:10px; color:var(--text-main); outline:none; font-family:inherit;"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Muallif</label>
+                        <input type="text" id="newQuoteAuthor" required placeholder="Masalan: Ibn Sino">
+                    </div>
+                    <div class="form-group">
+                        <label>Kategoriya</label>
+                        <select id="newQuoteCategory" class="custom-select">
+                            <option value="Motivatsiya">Motivatsiya</option>
+                            <option value="Intizom">Intizom</option>
+                            <option value="Olim">Olim</option>
+                            <option value="Ruhiyat">Ruhiyat</option>
+                            <option value="Muvaffaqiyat">Muvaffaqiyat</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelQuoteModalBtn">Bekor qilish</button>
+                    <button type="submit" class="btn-primary">Qo'shish</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOP 3 GOALS EDIT MODAL -->
+    <div class="modal-backdrop" 
+    <!-- ADD / EDIT ANTI-HABIT MODAL -->
+    <div class="modal-backdrop" id="antiHabitModal">
+        <div class="modal-card glass-card" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 id="antiHabitModalTitle"><i class="fa-solid fa-ban" style="color:var(--rose);"></i> Yangi Anti-Odat Qo'shish</h3>
+                <button class="close-modal-btn" id="closeAntiModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="antiHabitForm">
+                <input type="hidden" id="editAntiHabitId" value="">
+                <div class="form-group">
+                    <label>Anti-Odat Nomi (Tiyilish kerak bo'lgan odat)</label>
+                    <input type="text" id="antiHabitNameInput" required placeholder="Masalan: Ortiqcha ijtimoiy tarmoq, Fast-food...">
+                </div>
+                <div class="form-group">
+                    <label>Minus XP (Jarima miqdori)</label>
+                    <input type="number" id="antiHabitXpInput" value="15" min="1" max="100" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelAntiModalBtn">Bekor qilish</button>
+                    <button type="submit" class="btn-primary" style="background:var(--rose); border-color:var(--rose);">Saqlash</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+id="top3Modal">
+        <div class="modal-card glass-card" style="max-width: 420px;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-star"></i> Top 3 Maqsadni Tahrirlash</h3>
+                <button class="close-modal-btn" id="closeTop3ModalBtn"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="top3Form">
+                <div class="form-group">
+                    <label>1-chi Ustuvor Maqsad</label>
+                    <input type="text" id="top3Input1" required>
+                </div>
+                <div class="form-group">
+                    <label>2-chi Ustuvor Maqsad</label>
+                    <input type="text" id="top3Input2" required>
+                </div>
+                <div class="form-group">
+                    <label>3-chi Ustuvor Maqsad</label>
+                    <input type="text" id="top3Input3" required>
+                </div>
+                <div class="modal-actions">
+                    <button type="button" class="btn-secondary" id="cancelTop3ModalBtn">Bekor qilish</button>
+                    <button type="submit" class="btn-primary">Saqlash</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION TOAST -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="app.js"></script>
+
+</body>
+</html>
