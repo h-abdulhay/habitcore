@@ -32,18 +32,74 @@ const bootData = snapshot();
 
 // ---------- Kirish oynasi ----------
 const gate = document.createElement('div');
-gate.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0b0b0f;color:#fff;display:flex;align-items:center;justify-content:center;font-family:sans-serif';
+gate.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0b0b0f;color:#fff;display:flex;align-items:center;justify-content:center;font-family:sans-serif;overflow:hidden';
 gate.innerHTML = `
-  <form style="display:flex;flex-direction:column;gap:12px;width:min(320px,90vw)">
+  <style>
+    .hc-glow{position:absolute;width:46vmax;height:46vmax;border-radius:50%;filter:blur(90px);opacity:.28;animation:hcFloat 14s ease-in-out infinite alternate}
+    .hc-card{position:relative;padding:36px 32px;border-radius:22px;background:rgba(18,18,24,.62);backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.6)}
+    .hc-card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from var(--hc-a),#10b981,#3b82f6,#8b5cf6,transparent 70%,#10b981);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:hcSpin 6s linear infinite;pointer-events:none}
+    @property --hc-a{syntax:"<angle>";initial-value:0deg;inherits:false}
+    @keyframes hcSpin{to{--hc-a:360deg}}
+    @keyframes hcFloat{to{transform:translate(12vw,8vh) scale(1.2)}}
+    .hc-card input:focus{outline:none;border-color:#10b981!important;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+    @media (prefers-reduced-motion:reduce){.hc-glow,.hc-card::before{animation:none!important}}
+  </style>
+  <div class="hc-glow" style="left:-12vmax;top:-14vmax;background:#10b981"></div>
+  <div class="hc-glow" style="right:-14vmax;bottom:-16vmax;background:#6366f1;animation-delay:-7s"></div>
+  <canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+  <div class="hc-card">
+  <form style="display:flex;flex-direction:column;gap:12px;width:min(320px,78vw)">
     <h2 style="margin:0;text-align:center">habitcore</h2>
     <input type="email" placeholder="Email" autocomplete="username" required style="padding:12px;border-radius:8px;border:1px solid #333;background:#16161c;color:#fff">
     <input type="password" placeholder="Parol" autocomplete="current-password" required style="padding:12px;border-radius:8px;border:1px solid #333;background:#16161c;color:#fff">
     <button type="submit" style="padding:12px;border-radius:8px;border:0;background:#10b981;color:#fff;font-weight:700;cursor:pointer">Kirish</button>
     <div role="status" style="min-height:20px;text-align:center;font-size:14px;color:#f59e0b"></div>
-  </form>`;
+  </form>
+  </div>`;
 document.body.appendChild(gate);
 // Ilovaning klaviatura tugmalari kirish oynasiga xalaqit bermasin
 ['keydown', 'keyup', 'keypress'].forEach(t => gate.addEventListener(t, e => e.stopPropagation()));
+
+// Fondagi jonli nuqtalar tarmog'i (sichqonchaga ham ulanadi)
+const canvas = gate.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const mouse = { x: -999, y: -999 };
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let dots = [];
+function resize() {
+    canvas.width = innerWidth;
+    canvas.height = innerHeight;
+    const n = Math.min(110, Math.floor(innerWidth * innerHeight / 14000));
+    dots = Array.from({ length: n }, () => ({
+        x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        vx: (Math.random() - .5) * .5, vy: (Math.random() - .5) * .5
+    }));
+}
+function line(a, b, max) {
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d > max) return;
+    ctx.strokeStyle = `rgba(52,211,153,${(1 - d / max) * .35})`;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+}
+function draw() {
+    if (gate.style.display !== 'none') {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(167,243,208,.6)';
+        dots.forEach((p, i) => {
+            p.x += p.vx; p.y += p.vy;
+            if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+            if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+            ctx.beginPath(); ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2); ctx.fill();
+            for (let j = i + 1; j < dots.length; j++) line(p, dots[j], 130);
+            line(p, mouse, 180);
+        });
+    }
+    if (!calm) requestAnimationFrame(draw);
+}
+addEventListener('resize', () => { resize(); if (calm) draw(); });
+gate.addEventListener('pointermove', e => { mouse.x = e.clientX; mouse.y = e.clientY; });
+resize();
+draw();
 
 const form = gate.querySelector('form');
 const [emailInput, passInput] = form.querySelectorAll('input');
