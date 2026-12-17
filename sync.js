@@ -1,6 +1,6 @@
 // habitcore: kirish oynasi + Firestore sinxronlash
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut }
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, setPersistence, browserSessionPersistence }
     from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore, doc, onSnapshot, runTransaction }
     from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
@@ -107,6 +107,7 @@ const msg = form.querySelector('[role="status"]');
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+setPersistence(auth, browserSessionPersistence);
 const db = getFirestore(app);
 
 form.addEventListener('submit', async e => {
