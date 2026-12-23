@@ -47,7 +47,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ===== BOSHLANISH SANASI, KUNLIK JURNAL (v3) =====
     function pad2(n) { return String(n).padStart(2, '0'); }
-    function localDate(d) { d = d || new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    // Kun hisobi: Toshkent vaqti (UTC+5) bo'yicha yangi kun ERTALAB 05:00 da boshlanadi.
+    function habitNow() {
+        const DAY_TZ_OFFSET = 5;   // Toshkent = UTC+5
+        const DAY_START_HOUR = 5;  // yangi kun boshlanish soati (ertalab 05:00)
+        const u = new Date(Date.now() + (DAY_TZ_OFFSET - DAY_START_HOUR) * 3600000);
+        return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds());
+    }
+    function localDate(d) { d = d || habitNow(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
     function getStartDate() { try { return localStorage.getItem('habitcore_start_date') || '2026-12-21'; } catch (e) { return '2026-12-21'; } }
     function beforeStart(d) { return (d || localDate()) < getStartDate(); }
     function loadXpHist() { try { return JSON.parse(localStorage.getItem('habitcore_xp_history')) || {}; } catch (e) { return {}; } }
@@ -134,7 +141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const sel = document.getElementById('xpTimeframeSelect'), cv = document.getElementById('xpAnalyticsChart');
         if (!sel || !cv) return;
         const n = parseInt(sel.value) || 30, hist = loadXpHist(), start = getStartDate();
-        const mk = k => { const a = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i - k * n); a.push(localDate(d)); } return a; };
+        const mk = k => { const a = []; for (let i = n - 1; i >= 0; i--) { const d = habitNow(); d.setDate(d.getDate() - i - k * n); a.push(localDate(d)); } return a; };
         const dates = mk(0).filter(d => d >= start), vals = dates.map(d => (hist[d] && hist[d].xp) || 0);
         const prev = mk(1).filter(d => d >= start).map(d => (hist[d] && hist[d].xp) || 0);
         const nz = vals.filter(v => v > 0), sum = a => a.reduce((x, y) => x + y, 0);
@@ -185,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderHeatmap() {
         if (!heatmapGridEl) return;
         heatmapGridEl.innerHTML = '';
-        const hist = loadXpHist(), start = getStartDate(), today = new Date();
+        const hist = loadXpHist(), start = getStartDate(), today = habitNow();
         for (let i = 89; i >= 0; i--) {
             const d = new Date(today); d.setDate(d.getDate() - i);
             const ds = localDate(d), e = hist[ds], cell = document.createElement('div');
@@ -198,7 +205,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function generateDefaultHistory() {
         let hist = {};
-        let today = new Date();
+        let today = habitNow();
         for (let i = 0; i < 90; i++) {
             let d = new Date(today);
             d.setDate(d.getDate() - i);
@@ -373,7 +380,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --- DATE & QUOTES ---
     function initHeaderDateAndQuote() {
         const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-        const todayStr = new Date().toLocaleDateString('uz-UZ', options);
+        const todayStr = habitNow().toLocaleDateString('uz-UZ', options);
         if (currentDateStringEl) currentDateStringEl.textContent = `Bugun — ${todayStr}. habitcore — Intizom OS.`;
         if (dailyReflectionInput) dailyReflectionInput.value = state.reflection;
         
@@ -425,7 +432,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function checkAndRotateWeeklyTop3() {
         try {
-            const now = new Date();
+            const now = habitNow();
             // Calculate week number of the year
             const startOfYear = new Date(now.getFullYear(), 0, 1);
             const weekNumber = Math.ceil((((now - startOfYear) / 86400000) + startOfYear.getDay() + 1) / 7);
@@ -697,7 +704,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const growthEl = document.getElementById('xpDynGrowth');
 
         const dates = [];
-        const now = new Date();
+        const now = habitNow();
         for (let i = xpDynamicsDays - 1; i >= 0; i--) {
             const d = new Date(now);
             d.setDate(now.getDate() - i);
@@ -1290,7 +1297,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const labels = [];
             const dataCounts = [];
-            const now = new Date();
+            const now = habitNow();
             const dayNames = ['Yak', 'Dush', 'Sesh', 'Chor', 'Pay', 'Juma', 'Shan'];
 
             for (let i = 6; i >= 0; i--) {
@@ -1801,7 +1808,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function refreshChallenges() {
         const cs = state.challengesState;
         const today = localDate();
-        const monday = new Date();
+        const monday = habitNow();
         monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
         const weekKey = localDate(monday);
         let changed = false;
