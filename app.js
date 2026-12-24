@@ -175,7 +175,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (sm) sm.textContent = `Jami ${Math.round(tot)} XP · o'rtacha ${Math.round(tot / days.length)} · maks ${Math.max(...xs)} · min ${nz.length ? Math.min(...nz) : 0} · ${days.length} kun`;
         const rows = days.slice(0, daysTableLimit).map(d => {
             const e = hist[d], dt = new Date(d + 'T00:00:00'), pct = e.total ? Math.round((e.done || 0) / e.total * 100) : 0, lv = heatLevel(e.done || 0, e.total || 0);
-            const detail = `<tr id="dd-${d}" style="display:none;"><td colspan="5" style="padding:0.6rem 1rem; background:var(--bg-main); font-size:0.8rem;"><strong>Bajarilgan odatlar:</strong> ${(e.doneNames && e.doneNames.length) ? e.doneNames.map(escapeHtml).join(', ') : "yo'q"}<br><strong style="color:var(--rose);">Anti-odatlar:</strong> ${(e.antis && e.antis.length) ? e.antis.map(escapeHtml).join(', ') : "yo'q"}</td></tr>`;
+            const detail = `<tr id="dd-${d}" style="display:none;"><td colspan="5" style="padding:0.6rem 1rem; background:var(--bg-main); font-size:0.8rem;"><strong>Bajarilgan odatlar:</strong> ${(e.doneNames && e.doneNames.length) ? e.doneNames.map(escapeHtml).join(', ') : "yo'q"}<br><strong style="color:var(--emerald);">Qo'shimcha XP:</strong> ${(e.extraItems && e.extraItems.length) ? e.extraItems.map(escapeHtml).join(', ') : "yo'q"}<br><strong style="color:var(--rose);">Anti-odatlar:</strong> ${(e.antis && e.antis.length) ? e.antis.map(escapeHtml).join(', ') : "yo'q"}</td></tr>`;
             return `<tr onclick="toggleDayDetail('${d}')" style="cursor:pointer; border-bottom:1px solid var(--border-color);">
                 <td style="padding:0.5rem;">${dt.getDate()}-${MO[dt.getMonth()]}, ${WD[dt.getDay()]}${d === localDate() ? ' <span class="badge blue">bugun</span>' : ''}</td>
                 <td style="padding:0.5rem; font-weight:700; color:var(--emerald);">${e.xp || 0} XP</td>
@@ -370,6 +370,30 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    // ----- Qo'shimcha XP daftari (challenge, reaksiya, refleksiya, Top 3, fokus, iqtibos) -----
+    // Kalit bo'yicha saqlanadi: bir manba kuniga bir marta hisoblanadi (qayta bosib XP yig'ib bo'lmaydi).
+    function loadExtraXP() { try { return JSON.parse(localStorage.getItem('habitcore_extra_xp')) || {}; } catch (e) { return {}; } }
+    function saveExtraXP(o) { try { localStorage.setItem('habitcore_extra_xp', JSON.stringify(o)); } catch (e) { console.error(e); } }
+    function setExtraXP(key, label, amount) {
+        if (beforeStart()) return;
+        const all = loadExtraXP(), d = localDate();
+        all[d] = all[d] || {};
+        all[d][key] = { label: label, amount: amount };
+        saveExtraXP(all);
+        try { updateTodayXP(); } catch (e) { console.error(e); }
+    }
+    function removeExtraXP(key) {
+        const all = loadExtraXP(), d = localDate();
+        if (all[d] && all[d][key]) { delete all[d][key]; saveExtraXP(all); try { updateTodayXP(); } catch (e) { console.error(e); } return true; }
+        return false;
+    }
+    function hasExtraXP(key) { const all = loadExtraXP(), d = localDate(); return !!(all[d] && all[d][key]); }
+    function getExtraXP(d) {
+        const o = loadExtraXP()[d || localDate()] || {};
+        const items = Object.values(o);
+        return { total: items.reduce((s, x) => s + (x.amount || 0), 0), items: items.map(x => x.label + ' (+' + x.amount + ')') };
+    }
+
     function addXP(amount) {
         if (beforeStart()) return;
         state.xp += amount;
@@ -477,7 +501,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const g = state.top3.find(item => item.id === id);
         if (g) {
             g.done = !g.done;
-            if (g.done) addXP(20);
+            if (g.done) { addXP(20); setExtraXP('top3_' + g.id, 'Top 3 maqsad', 20); }
+            else if (removeExtraXP('top3_' + g.id)) { state.xp = Math.max(0, state.xp - 20); calculateLevelAndXP(); }
             saveState();
             renderTop3Goals();
             showToast(g.done ? "Top 3 maqsad bajarildi! (+20 XP)" : "Maqsad qayta ochildi", "success");
@@ -649,11 +674,14 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         } catch(e) {}
 
+        const extra = getExtraXP(localDate());
+        currentXP += extra.total;
         currentXP = Math.round(currentXP * 10) / 10;
         maxXP = Math.round(maxXP * 10) / 10;
 
         if (el) {
             el.textContent = `${currentXP} / ${maxXP}`;
+            el.title = extra.total ? `Shundan qo'shimcha: +${extra.total} XP (${extra.items.join(', ')})` : '';
         }
 
         // Save to XP history (kunlik jurnal)
@@ -664,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const di = [], dn = [], an = [];
                 state.habits.forEach(h => { if (isDone(h)) { di.push(h.id); dn.push(h.name); } });
                 try { (JSON.parse(localStorage.getItem('habitcore_anti_events')) || []).forEach(ev => { if (ev.date === todayStr) { const a = state.antiHabits.find(x => x.id == ev.ahId); an.push((a ? a.name : ev.ahId) + ' (-' + (ev.deducted || 0) + ')'); } }); } catch (e) {}
-                history[todayStr] = { xp: currentXP, max: maxXP, penalty: penaltyTotal, done: di.length, total: state.habits.length, doneIds: di, doneNames: dn, antis: an };
+                history[todayStr] = { xp: currentXP, max: maxXP, penalty: penaltyTotal, extra: extra.total, extraItems: extra.items, done: di.length, total: state.habits.length, doneIds: di, doneNames: dn, antis: an };
                 saveXpHist(history);
             }
             renderHeatmap(); renderXpAnalytics(); renderDaysTable();
@@ -1486,6 +1514,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (completedPomosEl) completedPomosEl.textContent = state.completedPomos;
                     if (totalFocusMinutesEl) totalFocusMinutesEl.textContent = state.totalFocusMinutes;
                     addXP(100);
+                    setExtraXP('pomo_' + Date.now(), 'Fokus (Pomodoro)', 100);
                     saveState();
                     showToast("Tabriklayman! 25 daqiqalik fokus yakunlandi! 🎉 (+100 XP)", "success");
                 } else {
@@ -1592,6 +1621,7 @@ document.addEventListener('DOMContentLoaded', () => {
             allQuotesDatabase = [...(window.DISCIPLINE_QUOTES || []), ...customQuotes];
 
             addXP(25);
+            setExtraXP('quote_' + Date.now(), 'Yangi iqtibos', 25);
             showToast(beforeStart() ? "Yangi iqtibos bazaga qo'shildi!" : "Yangi iqtibos bazaga qo'shildi! (+25 XP) ✨", "success");
             if (quoteModal) quoteModal.classList.remove('active');
 
@@ -1622,6 +1652,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!beforeStart() && localStorage.getItem('habitcore_mood_xp_date') !== localDate()) {
                     localStorage.setItem('habitcore_mood_xp_date', localDate());
                     addXP(1);
+                    setExtraXP('mood', 'Reaksiya', 1);
                     showToast("Reaksiya belgilandi! (+1 XP)", "success");
                 }
             }
@@ -1631,9 +1662,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (saveReflectionBtn) {
         saveReflectionBtn.addEventListener('click', () => {
             state.reflection = dailyReflectionInput.value.trim();
-            addXP(50);
+            const gotRefl = hasExtraXP('reflection');
+            if (!gotRefl && !beforeStart()) { addXP(50); setExtraXP('reflection', 'Refleksiya', 50); }
             saveState();
-            showToast(beforeStart() ? "Kunlik refleksiya saqlandi!" : "Kunlik refleksiya saqlandi! (+50 XP) ✨", "success");
+            renderAll();
+            showToast(beforeStart() ? "Kunlik refleksiya saqlandi!" : (gotRefl ? "Refleksiya yangilandi (bugungi XP allaqachon berilgan)" : "Kunlik refleksiya saqlandi! (+50 XP) ✨"), "success");
         });
     }
 
@@ -1812,6 +1845,9 @@ document.addEventListener('DOMContentLoaded', () => {
         monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
         const weekKey = localDate(monday);
         let changed = false;
+        const monthKey = today.slice(0, 7);
+        if (!cs.monthKey) { cs.monthKey = monthKey; changed = true; }
+        else if (cs.monthKey !== monthKey) { cs.monthKey = monthKey; cs.monthlyPercent = 0; cs.monthlyAwarded = 0; changed = true; }
 
         if (cs.dateKey !== today) {
             const d = dailyChallengesPool[Math.floor(Math.random() * dailyChallengesPool.length)];
@@ -1827,6 +1863,7 @@ document.addEventListener('DOMContentLoaded', () => {
             cs.weeklyTitle = w.title;
             cs.weeklyMaxXP = w.maxXP;
             cs.weeklyPercent = 0;
+            cs.weeklyAwarded = 0;
             cs.weeklyCompleted = false;
             changed = true;
         }
@@ -1896,8 +1933,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 state.challengesState.dailyDone = true;
                 let reward = state.challengesState.dailyXP || 50;
                 addXP(reward);
+                setExtraXP('daily_challenge', 'Kunlik challenge', reward);
                 saveState();
                 renderChallengesUI();
+                renderAll();
                 showToast(`Kunlik challenge bajarildi! (+${reward} XP) 🎉`, "success");
             }
         });
@@ -1913,8 +1952,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (saveWeeklyProgressBtn) {
         saveWeeklyProgressBtn.addEventListener('click', () => {
+            const cs = state.challengesState, pct = (cs.weeklyPercent || 0) / 100, mx = cs.weeklyMaxXP || 100;
+            const earned = Math.round(mx * 0.8 * pct) + (pct >= 1 ? Math.round(mx * 0.2) : 0);
+            const delta = earned - (cs.weeklyAwarded || 0);
+            if (delta > 0 && !beforeStart()) { cs.weeklyAwarded = earned; addXP(delta); }
             saveState();
-            showToast("Haftalik challenge jarayoni saqlandi!", "success");
+            showToast(delta > 0 && !beforeStart() ? `Haftalik challenge saqlandi! (+${delta} XP)` : "Haftalik challenge jarayoni saqlandi!", "success");
         });
     }
 
@@ -1935,8 +1978,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (saveMonthlyProgressBtn) {
         saveMonthlyProgressBtn.addEventListener('click', () => {
+            const cs = state.challengesState, pct = (cs.monthlyPercent || 0) / 100, mx = cs.monthlyMaxXP || 250;
+            const earned = Math.round(mx * 0.8 * pct) + (pct >= 1 ? Math.round(mx * 0.2) : 0);
+            const delta = earned - (cs.monthlyAwarded || 0);
+            if (delta > 0 && !beforeStart()) { cs.monthlyAwarded = earned; addXP(delta); }
             saveState();
-            showToast("Oylik challenge ma'lumotlari saqlandi!", "success");
+            showToast(delta > 0 && !beforeStart() ? `Oylik challenge saqlandi! (+${delta} XP)` : "Oylik challenge ma'lumotlari saqlandi!", "success");
         });
     }
 
