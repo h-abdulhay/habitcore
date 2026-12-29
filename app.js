@@ -57,12 +57,38 @@ document.addEventListener('DOMContentLoaded', () => {
     function localDate(d) { d = d || habitNow(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
     function getStartDate() { try { return localStorage.getItem('habitcore_start_date') || '2026-12-21'; } catch (e) { return '2026-12-21'; } }
     function beforeStart(d) { return (d || localDate()) < getStartDate(); }
+    // ----- TA'TIL DAVRLARI (sana oralig'i): kiritish yopiladi, statistikaga kirmaydi, streak saqlanadi -----
+    function loadVacations() { try { const v = JSON.parse(localStorage.getItem('habitcore_vacations')); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+    function saveVacations(list) { try { localStorage.setItem('habitcore_vacations', JSON.stringify(list)); } catch (e) { console.error(e); } }
+    function getVacation(d) { d = d || localDate(); return loadVacations().find(v => d >= v.from && d <= v.to) || null; }
+    function isVacationDay(d) { return !!getVacation(d); }
+    function addDaysStr(s, n) { const [y, m, dd] = s.split('-').map(Number); return localDate(new Date(y, m - 1, dd + n)); }
+    function fmtShort(s) { const [y, m, dd] = s.split('-').map(Number); return dd + '-' + ['yan','fev','mar','apr','may','iyn','iyl','avg','sen','okt','noy','dek'][m - 1]; }
+    function inactiveToday() { return beforeStart() || isVacationDay(); }
+    function renderVacationBanner() {
+        const wb = document.querySelector('.welcome-banner'); if (!wb || !wb.parentNode) return;
+        let b = document.getElementById('vacationBanner'); const v = getVacation();
+        if (!v) { if (b) b.remove(); return; }
+        if (!b) { b = document.createElement('div'); b.id = 'vacationBanner';
+            b.style.cssText = "background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.4); color:#60a5fa; padding:0.8rem 1rem; border-radius:12px; margin-bottom:1rem; font-weight:600;";
+            wb.parentNode.insertBefore(b, wb); }
+        b.innerHTML = `<i class="fa-solid fa-umbrella-beach"></i> Ta'til: ${fmtShort(v.from)} – ${fmtShort(v.to)}. Bu kunlarda odat kiritilmaydi, natija hisobga olinmaydi, streak saqlanadi.`;
+    }
+    function renderVacationList() {
+        const box = document.getElementById('vacationListBox'); if (!box) return;
+        const list = loadVacations().sort((a, b) => a.from.localeCompare(b.from));
+        box.innerHTML = list.length ? list.map(v => `<div style="display:flex; justify-content:space-between; align-items:center; padding:0.4rem 0; border-bottom:1px solid var(--border-color);"><span>🌴 ${v.from} → ${v.to}</span><button class="btn-secondary-sm" onclick="removeVacation('${v.id}')">O'chirish</button></div>`).join('') : '<div style="color:var(--text-muted); font-size:0.85rem;">Ta\'til davri yo\'q</div>';
+    }
+    window.removeVacation = function (id) { saveVacations(loadVacations().filter(v => v.id !== id)); renderVacationList(); renderAll(); showToast("Ta'til davri o'chirildi", "success"); };
+
     function loadXpHist() { try { return JSON.parse(localStorage.getItem('habitcore_xp_history')) || {}; } catch (e) { return {}; } }
     function saveXpHist(h) { try { localStorage.setItem('habitcore_xp_history', JSON.stringify(h)); } catch (e) { console.error(e); } }
     function habitMax(h) { return (h.counterLevels && h.counterLevels.length) ? h.counterLevels[h.counterLevels.length - 1] : (h.targetGoal || 1); }
     function isDone(h) { return h.type === 'counter' ? (!!h.completed || (h.currentCount || 0) >= habitMax(h)) : !!h.completed; }
     function guardStart() {
         if (beforeStart()) { showToast("Tizim " + getStartDate() + " dan boshlanadi. Hozircha belgilab bo'lmaydi.", "error"); return true; }
+        const v = getVacation();
+        if (v) { showToast("🌴 Ta'til davri (" + fmtShort(v.from) + " – " + fmtShort(v.to) + "): bu kunlarda odat kiritib bo'lmaydi.", "error"); return true; }
         return false;
     }
     // Demo ma'lumotni bir martalik tozalash (zaxira bilan)
@@ -95,10 +121,11 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem('habitcore_last_date', t);
             if (!last) return false;
             // Kechagi natija updateTodayXP orqali xp_history ga allaqachon yozilgan. Endi yangi kun uchun tozalaymiz.
-            const gap = Math.round((new Date(t + 'T00:00:00') - new Date(last + 'T00:00:00')) / 864e5);
-            const lastWasActive = last >= getStartDate();
+            let skipped = 0;
+            for (let x = addDaysStr(last, 1); x < t; x = addDaysStr(x, 1)) { if (!isVacationDay(x)) skipped++; }
+            const lastWasActive = last >= getStartDate() && !isVacationDay(last);
             state.habits.forEach(h => {
-                if (lastWasActive && !state.vacationMode && (!isDone(h) || gap > 1)) h.streak = 0;
+                if (lastWasActive && !state.vacationMode && (!isDone(h) || skipped > 0)) h.streak = 0;
                 h.completed = false;
                 if (h.type === 'counter') h.currentCount = 0;
                 if (Array.isArray(h.subtasks)) h.subtasks.forEach(s => s.done = false);
@@ -123,6 +150,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function renderStartBanner() {
+        renderVacationBanner();
         const wb = document.querySelector('.welcome-banner');
         if (!wb || !wb.parentNode) return;
         let b = document.getElementById('startBanner');
@@ -142,8 +170,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!sel || !cv) return;
         const n = parseInt(sel.value) || 30, hist = loadXpHist(), start = getStartDate();
         const mk = k => { const a = []; for (let i = n - 1; i >= 0; i--) { const d = habitNow(); d.setDate(d.getDate() - i - k * n); a.push(localDate(d)); } return a; };
-        const dates = mk(0).filter(d => d >= start), vals = dates.map(d => (hist[d] && hist[d].xp) || 0);
-        const prev = mk(1).filter(d => d >= start).map(d => (hist[d] && hist[d].xp) || 0);
+        const dates = mk(0).filter(d => d >= start && !isVacationDay(d)), vals = dates.map(d => (hist[d] && hist[d].xp) || 0);
+        const prev = mk(1).filter(d => d >= start && !isVacationDay(d)).map(d => (hist[d] && hist[d].xp) || 0);
         const nz = vals.filter(v => v > 0), sum = a => a.reduce((x, y) => x + y, 0);
         const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
         set('maxXPStat', (vals.length ? Math.max(...vals) : 0) + ' XP');
@@ -165,14 +193,14 @@ document.addEventListener('DOMContentLoaded', () => {
     function renderDaysTable() {
         const wrap = document.getElementById('daysTableWrap'); if (!wrap) return;
         const hist = loadXpHist(), start = getStartDate();
-        const days = Object.keys(hist).filter(d => d >= start).sort().reverse();
+        const days = Object.keys(hist).filter(d => d >= start && !isVacationDay(d)).sort().reverse();
         const sm = document.getElementById('daysTableSummary');
         if (!days.length) {
             wrap.innerHTML = `<div style="padding:1.5rem; text-align:center; color:var(--text-muted);">Ma'lumot ${start} dan boshlanadi. Odatlarni belgilang, kunlar shu yerda saqlanadi.</div>`;
             if (sm) sm.textContent = ''; return;
         }
         const xs = days.map(d => hist[d].xp || 0), nz = xs.filter(v => v > 0), tot = xs.reduce((a, b) => a + b, 0);
-        if (sm) sm.textContent = `Jami ${Math.round(tot)} XP · o'rtacha ${Math.round(tot / days.length)} · maks ${Math.max(...xs)} · min ${nz.length ? Math.min(...nz) : 0} · ${days.length} kun`;
+        if (sm) sm.textContent = `Jami ${Math.round(tot)} XP · o'rtacha ${Math.round(tot / days.length)} · maks ${Math.max(...xs)} · min ${nz.length ? Math.min(...nz) : 0} · ${days.length} kun (ta'til kunlari hisobga olinmaydi)`;
         const rows = days.slice(0, daysTableLimit).map(d => {
             const e = hist[d], dt = new Date(d + 'T00:00:00'), pct = e.total ? Math.round((e.done || 0) / e.total * 100) : 0, lv = heatLevel(e.done || 0, e.total || 0);
             const detail = `<tr id="dd-${d}" style="display:none;"><td colspan="5" style="padding:0.6rem 1rem; background:var(--bg-main); font-size:0.8rem;"><strong>Bajarilgan odatlar:</strong> ${(e.doneNames && e.doneNames.length) ? e.doneNames.map(escapeHtml).join(', ') : "yo'q"}<br><strong style="color:var(--emerald);">Qo'shimcha XP:</strong> ${(e.extraItems && e.extraItems.length) ? e.extraItems.map(escapeHtml).join(', ') : "yo'q"}<br><strong style="color:var(--rose);">Anti-odatlar:</strong> ${(e.antis && e.antis.length) ? e.antis.map(escapeHtml).join(', ') : "yo'q"}</td></tr>`;
@@ -196,7 +224,8 @@ document.addEventListener('DOMContentLoaded', () => {
         for (let i = 89; i >= 0; i--) {
             const d = new Date(today); d.setDate(d.getDate() - i);
             const ds = localDate(d), e = hist[ds], cell = document.createElement('div');
-            if (ds < start) { cell.className = 'heatmap-cell level-0'; cell.style.opacity = '0.25'; cell.title = `${ds}: tizim hali boshlanmagan`; }
+            if (isVacationDay(ds)) { cell.className = 'heatmap-cell level-0'; cell.style.background = 'rgba(59,130,246,0.45)'; cell.title = `${ds}: 🌴 Ta'til (hisobga olinmaydi)`; }
+            else if (ds < start) { cell.className = 'heatmap-cell level-0'; cell.style.opacity = '0.25'; cell.title = `${ds}: tizim hali boshlanmagan`; }
             else { const lv = e ? heatLevel(e.done || 0, e.total || 0) : 0; cell.className = `heatmap-cell level-${lv}`; cell.title = e ? `${ds}: ${e.done || 0}/${e.total || 0} odat, ${e.xp || 0} XP` : `${ds}: ma'lumot yo'q`; }
             heatmapGridEl.appendChild(cell);
         }
@@ -347,17 +376,6 @@ document.addEventListener('DOMContentLoaded', () => {
         item.addEventListener('click', (e) => {
             e.preventDefault();
             const tab = item.getAttribute('data-tab');
-            if (tab === 'challenges' && !window.challengesUnlocked) {
-                const pwd = prompt("Challenges markaziga kirish uchun parolni kiriting (@habitcore):");
-                if (pwd === '@habitcore') {
-                    window.challengesUnlocked = true;
-                    switchTab(tab);
-                    showToast("Xavfsizlik tasdiqlandi! 🔓", "success");
-                } else if (pwd !== null) {
-                    showToast("Noto'g'ri parol! ❌", "error");
-                }
-                return;
-            }
             switchTab(tab);
         });
     });
@@ -375,7 +393,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function loadExtraXP() { try { return JSON.parse(localStorage.getItem('habitcore_extra_xp')) || {}; } catch (e) { return {}; } }
     function saveExtraXP(o) { try { localStorage.setItem('habitcore_extra_xp', JSON.stringify(o)); } catch (e) { console.error(e); } }
     function setExtraXP(key, label, amount) {
-        if (beforeStart()) return;
+        if (inactiveToday()) return;
         const all = loadExtraXP(), d = localDate();
         all[d] = all[d] || {};
         all[d][key] = { label: label, amount: amount };
@@ -395,7 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function addXP(amount) {
-        if (beforeStart()) return;
+        if (inactiveToday()) return;
         state.xp += amount;
         calculateLevelAndXP();
         saveState();
@@ -687,7 +705,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Save to XP history (kunlik jurnal)
         try {
             const todayStr = localDate();
-            if (!beforeStart(todayStr)) {
+            if (!beforeStart(todayStr) && !isVacationDay(todayStr)) {
                 const history = loadXpHist();
                 const di = [], dn = [], an = [];
                 state.habits.forEach(h => { if (isDone(h)) { di.push(h.id); dn.push(h.name); } });
@@ -1649,12 +1667,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 e.target.classList.add('active');
                 state.mood = e.target.getAttribute('data-mood');
                 saveState();
-                if (!beforeStart() && localStorage.getItem('habitcore_mood_xp_date') !== localDate()) {
-                    localStorage.setItem('habitcore_mood_xp_date', localDate());
-                    addXP(1);
-                    setExtraXP('mood', 'Reaksiya', 1);
-                    showToast("Reaksiya belgilandi! (+1 XP)", "success");
-                }
+                showToast("Reaksiya belgilandi", "success");
             }
         });
     }
@@ -1662,11 +1675,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (saveReflectionBtn) {
         saveReflectionBtn.addEventListener('click', () => {
             state.reflection = dailyReflectionInput.value.trim();
-            const gotRefl = hasExtraXP('reflection');
-            if (!gotRefl && !beforeStart()) { addXP(50); setExtraXP('reflection', 'Refleksiya', 50); }
             saveState();
-            renderAll();
-            showToast(beforeStart() ? "Kunlik refleksiya saqlandi!" : (gotRefl ? "Refleksiya yangilandi (bugungi XP allaqachon berilgan)" : "Kunlik refleksiya saqlandi! (+50 XP) ✨"), "success");
+            showToast("Kunlik refleksiya saqlandi!", "success");
         });
     }
 
@@ -2276,6 +2286,21 @@ document.addEventListener('DOMContentLoaded', () => {
             w.innerHTML = `<label style="display:block; font-size:0.85rem; color:var(--text-muted); margin-bottom:0.3rem;">Boshlanish sanasi (shu kungacha XP va statistika hisoblanmaydi)</label><input type="date" id="startDateInput" value="${getStartDate()}" class="custom-select">`;
             fs.parentElement.insertBefore(w, fs);
             w.querySelector('input').addEventListener('change', e => { if (e.target.value) { try { localStorage.setItem('habitcore_start_date', e.target.value); } catch (er) {} showToast('Boshlanish sanasi saqlandi', 'success'); renderAll(); } });
+        }
+        if (fs && fs.parentElement && !document.getElementById('vacationListBox')) {
+            const w = document.createElement('div'); w.style.cssText = 'margin-bottom:1rem; padding:1rem; border:1px solid var(--border-color); border-radius:12px;';
+            w.innerHTML = `<label style="display:block; font-size:0.9rem; font-weight:600; margin-bottom:0.5rem;">🌴 Ta'til davri (bayram, safar)</label>
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:0.6rem;">Shu kunlarda odat kiritib bo'lmaydi, natija statistika va o'rtachaga kirmaydi, streak saqlanadi.</div>
+                <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.6rem;"><input type="date" id="vacFrom" class="custom-select"> – <input type="date" id="vacTo" class="custom-select"><button class="btn-primary-sm" id="vacAddBtn">Qo'shish</button></div>
+                <div id="vacationListBox"></div>`;
+            fs.parentElement.insertBefore(w, fs);
+            w.querySelector('#vacAddBtn').addEventListener('click', () => {
+                const f = document.getElementById('vacFrom').value, t = document.getElementById('vacTo').value;
+                if (!f || !t || t < f) { showToast("Sanalarni to'g'ri kiriting (tugash sanasi boshlanishdan keyin bo'lsin)", "error"); return; }
+                const list = loadVacations(); list.push({ id: 'v' + Date.now(), from: f, to: t }); saveVacations(list);
+                renderVacationList(); renderAll(); showToast("Ta'til davri qo'shildi: " + fmtShort(f) + " – " + fmtShort(t), "success");
+            });
+            renderVacationList();
         }
         const sel = document.getElementById('xpTimeframeSelect');
         if (sel) sel.addEventListener('change', renderXpAnalytics);
